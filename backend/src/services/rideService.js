@@ -1,0 +1,261 @@
+import mongoose from 'mongoose';
+import { env } from '../config/env.js';
+import {
+  calculateFare,
+  canCancel,
+  canTransition,
+} from '../domain/rideRules.js';
+import { AppError } from '../middleware/errorHandler.js';
+import { Ride } from '../models/Ride.js';
+import { RideStatusHistory } from '../models/RideStatusHistory.js';
+import { User } from '../models/User.js';
+
+function serializeRide(ride, history = undefined) {
+  const obj = {
+    id: ride._id.toString(),
+    customerId: ride.customerId?._id
+      ? ride.customerId._id.toString()
+      : ride.customerId?.toString?.() || ride.customerId,
+    driverId: ride.driverId
+      ? ride.driverId._id
+        ? ride.driverId._id.toString()
+        : ride.driverId.toString()
+      : null,
+    pickup: ride.pickup,
+    destination: ride.destination,
+    estimatedDistanceKm: ride.estimatedDistanceKm,
+    estimatedFare: ride.estimatedFare,
+    status: ride.status,
+    requestedAt: ride.requestedAt,
+    notes: ride.notes || '',
+    createdAt: ride.createdAt,
+    updatedAt: ride.updatedAt,
+  };
+
+  if (ride.customerId && ride.customerId.name) {
+    obj.customer = {
+      id: ride.customerId._id.toString(),
+      name: ride.customerId.name,
+      email: ride.customerId.email,
+    };
+  }
+  if (ride.driverId && ride.driverId.name) {
+    obj.driver = {
+      id: ride.driverId._id.toString(),
+      name: ride.driverId.name,
+      email: ride.driverId.email,
+    };
+  }
+  if (history) {
+    obj.history = history.map((h) => ({
+      id: h._id.toString(),
+      previousStatus: h.previousStatus,
+      newStatus: h.newStatus,
+      changedBy: h.changedBy?.toString?.() || h.changedBy,
+      timestamp: h.timestamp,
+    }));
+  }
+  return obj;
+}
+
+async function recordHistory(rideId, previousStatus, newStatus, changedBy) {
+  await RideStatusHistory.create({
+    rideId,
+    previousStatus,
+    newStatus,
+    changedBy,
+    timestamp: new Date(),
+  });
+}
+
+export async function createRide(customer, payload) {
+  const estimatedFare = calculateFare(
+    payload.distanceKm,
+    env.baseFare,
+    env.perKmRate
+  );
+
+  const ride = await Ride.create({
+    customerId: customer._id,
+    pickup: payload.pickup.trim(),
+    destination: payload.destination.trim(),
+    estimatedDistanceKm: payload.distanceKm,
+    estimatedFare,
+    status: 'REQUESTED',
+    requestedAt: payload.requestedAt,
+    notes: payload.notes ? String(payload.notes).trim() : '',
+  });
+
+  await recordHistory(ride._id, null, 'REQUESTED', customer._id);
+  return serializeRide(ride);
+}
+
+export async function listRides(user, query) {
+  const filter = {};
+
+  if (user.role === 'CUSTOMER') {
+    filter.customerId = user._id;
+  } else if (user.role === 'DRIVER') {
+    if (query.scope === 'available') {
+      filter.status = 'REQUESTED';
+      filter.driverId = null;
+    } else {
+      filter.driverId = user._id;
+    }
+  } else if (user.role === 'ADMIN') {
+    if (query.status) filter.status = query.status;
+    if (query.customer) {
+      const customers = await User.find({
+        role: 'CUSTOMER',
+        $or: [
+          { name: new RegExp(query.customer, 'i') },
+          { email: new RegExp(query.customer, 'i') },
+        ],
+      }).select('_id');
+      filter.customerId = { $in: customers.map((c) => c._id) };
+    }
+    if (query.driver) {
+      const drivers = await User.find({
+        role: 'DRIVER',
+        $or: [
+          { name: new RegExp(query.driver, 'i') },
+          { email: new RegExp(query.driver, 'i') },
+        ],
+      }).select('_id');
+      filter.driverId = { $in: drivers.map((d) => d._id) };
+    }
+    if (query.date) {
+      const day = new Date(query.date);
+      if (!Number.isNaN(day.getTime())) {
+        const start = new Date(day);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(day);
+        end.setHours(23, 59, 59, 999);
+        filter.requestedAt = { $gte: start, $lte: end };
+      }
+    }
+  }
+
+  const rides = await Ride.find(filter)
+    .populate('customerId', 'name email')
+    .populate('driverId', 'name email')
+    .sort({ createdAt: -1 });
+
+  return rides.map((r) => serializeRide(r));
+}
+
+export async function getRideById(user, rideId) {
+  if (!mongoose.isValidObjectId(rideId)) {
+    throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+  }
+
+  const ride = await Ride.findById(rideId)
+    .populate('customerId', 'name email')
+    .populate('driverId', 'name email');
+
+  if (!ride) {
+    throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+  }
+
+  if (user.role === 'CUSTOMER' && ride.customerId._id.toString() !== user._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'You cannot view this ride');
+  }
+  if (
+    user.role === 'DRIVER' &&
+    ride.driverId &&
+    ride.driverId._id.toString() !== user._id.toString() &&
+    ride.status !== 'REQUESTED'
+  ) {
+    throw new AppError(403, 'FORBIDDEN', 'You cannot view this ride');
+  }
+
+  const history = await RideStatusHistory.find({ rideId: ride._id }).sort({ timestamp: 1 });
+  return serializeRide(ride, history);
+}
+
+export async function acceptRide(driver, rideId) {
+  if (!mongoose.isValidObjectId(rideId)) {
+    throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+  }
+
+  const ride = await Ride.findOneAndUpdate(
+    { _id: rideId, status: 'REQUESTED', driverId: null },
+    { $set: { status: 'ACCEPTED', driverId: driver._id } },
+    { new: true }
+  )
+    .populate('customerId', 'name email')
+    .populate('driverId', 'name email');
+
+  if (!ride) {
+    const existing = await Ride.findById(rideId);
+    if (!existing) throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+    throw new AppError(409, 'RIDE_ALREADY_TAKEN', 'This ride was already accepted by another driver');
+  }
+
+  await recordHistory(ride._id, 'REQUESTED', 'ACCEPTED', driver._id);
+  return serializeRide(ride);
+}
+
+export async function updateRideStatus(driver, rideId, newStatus) {
+  if (!mongoose.isValidObjectId(rideId)) {
+    throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+  }
+
+  const ride = await Ride.findById(rideId);
+  if (!ride) throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+
+  if (!ride.driverId || ride.driverId.toString() !== driver._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'Only the assigned driver can update this ride');
+  }
+
+  if (!canTransition(ride.status, newStatus)) {
+    throw new AppError(
+      400,
+      'INVALID_TRANSITION',
+      `Cannot change status from ${ride.status} to ${newStatus}`
+    );
+  }
+
+  const previous = ride.status;
+  ride.status = newStatus;
+  await ride.save();
+  await recordHistory(ride._id, previous, newStatus, driver._id);
+
+  const populated = await Ride.findById(ride._id)
+    .populate('customerId', 'name email')
+    .populate('driverId', 'name email');
+
+  return serializeRide(populated);
+}
+
+export async function cancelRide(customer, rideId) {
+  if (!mongoose.isValidObjectId(rideId)) {
+    throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+  }
+
+  const ride = await Ride.findById(rideId);
+  if (!ride) throw new AppError(404, 'NOT_FOUND', 'Ride not found');
+
+  if (ride.customerId.toString() !== customer._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only cancel your own rides');
+  }
+
+  if (!canCancel(ride.status)) {
+    throw new AppError(
+      400,
+      'INVALID_TRANSITION',
+      `Cannot cancel a ride in status ${ride.status}`
+    );
+  }
+
+  const previous = ride.status;
+  ride.status = 'CANCELLED';
+  await ride.save();
+  await recordHistory(ride._id, previous, 'CANCELLED', customer._id);
+
+  const populated = await Ride.findById(ride._id)
+    .populate('customerId', 'name email')
+    .populate('driverId', 'name email');
+
+  return serializeRide(populated);
+}
