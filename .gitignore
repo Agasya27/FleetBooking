@@ -9,3 +9,11 @@ scratch/
 mobile/.expo/
 backend/node_modules/
 mobile/node_modules/
+
+# Testing (kept locally, not committed)
+backend/tests/
+backend/vitest.config.js
+**/*.test.js
+**/*.spec.js
+**/__tests__/
+coverage/
