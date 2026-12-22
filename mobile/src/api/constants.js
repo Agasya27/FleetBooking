@@ -1,0 +1,10 @@
+export const REQUEST_TIMEOUT_MS = 15000;
+
+export const ACTIVE_RIDE_STATUSES = [
+  'REQUESTED',
+  'ACCEPTED',
+  'DRIVER_ARRIVING',
+  'STARTED',
+];
+
+export const TERMINAL_RIDE_STATUSES = ['COMPLETED', 'CANCELLED'];
