@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
-  Button,
+  ChipSelect,
   EmptyState,
   ErrorBanner,
   Field,
   LogoutLink,
+  Pagination,
   RideRow,
   Screen,
   ScreenHeader,
@@ -16,7 +18,17 @@ import {
 import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, radii, spacing } from '../../src/theme.js';
+import { colors, fonts, radii, spacing } from '../../src/theme.js';
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: 'REQUESTED', label: 'Requested' },
+  { value: 'ACCEPTED', label: 'Accepted' },
+  { value: 'DRIVER_ARRIVING', label: 'Arriving' },
+  { value: 'STARTED', label: 'In progress' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
 
 export default function AdminRidesScreen() {
   const { logout } = useAuth();
@@ -25,6 +37,7 @@ export default function AdminRidesScreen() {
   const [customer, setCustomer] = useState('');
   const [driver, setDriver] = useState('');
   const [date, setDate] = useState('');
+  const [showMore, setShowMore] = useState(false);
 
   const params = useMemo(
     () => ({ status, customer, driver, date }),
@@ -43,42 +56,59 @@ export default function AdminRidesScreen() {
   });
   const items = query.data?.items || [];
   const totalPages = query.data?.totalPages || 1;
+  const activeExtra = [customer, driver, date].filter(Boolean).length;
 
   return (
     <Screen>
       <ScreenHeader
         title="All rides"
+        eyebrow="Admin"
         subtitle="Filter by status, people, or date."
         right={<LogoutLink onPress={logout} />}
       />
 
-      <View
-        style={{
-          backgroundColor: colors.surface,
-          borderRadius: radii.lg,
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: spacing.md,
-          marginBottom: spacing.md,
-        }}
-      >
-        <Field
-          label="Status"
-          value={status}
-          onChangeText={setStatus}
-          autoCapitalize="characters"
-          placeholder="REQUESTED, ACCEPTED…"
+      <ChipSelect options={STATUS_OPTIONS} value={status} onChange={setStatus} />
+
+      <Pressable style={styles.moreToggle} onPress={() => setShowMore((v) => !v)}>
+        <Ionicons name="options-outline" size={16} color={colors.ink} />
+        <Text style={styles.moreText}>
+          More filters{activeExtra ? ` · ${activeExtra} active` : ''}
+        </Text>
+        <Ionicons
+          name={showMore ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={colors.muted}
         />
-        <Field label="Customer" value={customer} onChangeText={setCustomer} placeholder="Name or email" />
-        <Field label="Driver" value={driver} onChangeText={setDriver} placeholder="Name or email" />
-        <Field
-          label="Date"
-          value={date}
-          onChangeText={setDate}
-          autoCapitalize="none"
-          placeholder="YYYY-MM-DD"
-        />
-      </View>
+      </Pressable>
+
+      {showMore ? (
+        <View style={styles.filterPanel}>
+          <Field
+            label="Customer"
+            icon="person-outline"
+            value={customer}
+            onChangeText={setCustomer}
+            autoCapitalize="none"
+            placeholder="Name or email"
+          />
+          <Field
+            label="Driver"
+            icon="car-sport-outline"
+            value={driver}
+            onChangeText={setDriver}
+            autoCapitalize="none"
+            placeholder="Name or email"
+          />
+          <Field
+            label="Date"
+            icon="calendar-outline"
+            value={date}
+            onChangeText={setDate}
+            autoCapitalize="none"
+            placeholder="YYYY-MM-DD"
+          />
+        </View>
+      ) : null}
 
       <ErrorBanner
         message={query.isError ? formatApiErrorMessage(query.error) : ''}
@@ -86,16 +116,18 @@ export default function AdminRidesScreen() {
       />
 
       {query.isLoading ? (
-        <>
-          <Skeleton />
-          <Skeleton />
-        </>
+        <View style={{ marginTop: spacing.md }}>
+          <Skeleton height={150} />
+          <Skeleton height={150} />
+        </View>
       ) : (
         <FlatList
+          style={{ marginTop: spacing.md }}
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: spacing.xxl }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={query.isFetching && !query.isLoading}
@@ -103,34 +135,17 @@ export default function AdminRidesScreen() {
                 setPage(1);
                 query.refetch();
               }}
-              tintColor={colors.accent}
+              tintColor={colors.ink}
             />
           }
           ListEmptyComponent={
-            <EmptyState title="No rides match" message="Try clearing one or more filters." />
+            <EmptyState
+              icon="search-outline"
+              title="No rides match"
+              message="Try clearing one or more filters."
+            />
           }
-          ListFooterComponent={
-            totalPages > 1 ? (
-              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Previous"
-                    variant="secondary"
-                    disabled={page <= 1}
-                    onPress={() => setPage((p) => Math.max(1, p - 1))}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title={`Next (${page}/${totalPages})`}
-                    variant="secondary"
-                    disabled={page >= totalPages}
-                    onPress={() => setPage((p) => p + 1)}
-                  />
-                </View>
-              </View>
-            ) : null
-          }
+          ListFooterComponent={<Pagination page={page} totalPages={totalPages} onChange={setPage} />}
           renderItem={({ item }) => (
             <RideRow
               item={item}
@@ -143,3 +158,23 @@ export default function AdminRidesScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  moreToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+    alignSelf: 'flex-start',
+  },
+  moreText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
+  filterPanel: {
+    marginTop: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+});

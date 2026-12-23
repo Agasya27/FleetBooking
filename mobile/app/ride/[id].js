@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -8,7 +9,9 @@ import { StatusStepper } from '../../src/components/StatusStepper.js';
 import {
   Button,
   ErrorBanner,
+  RouteLine,
   Screen,
+  SectionTitle,
   Skeleton,
   StatusChip,
 } from '../../src/components/ui.js';
@@ -21,7 +24,7 @@ import {
   statusLabel,
 } from '../../src/features/rides/rideRules.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, fonts, radii, spacing } from '../../src/theme.js';
+import { colors, fonts, radii, spacing, statusTone } from '../../src/theme.js';
 
 export default function RideDetailScreen() {
   const params = useLocalSearchParams();
@@ -112,31 +115,44 @@ export default function RideDetailScreen() {
         contentContainerStyle={{ paddingBottom: spacing.xxl }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.from}>{ride.pickup}</Text>
-        <Text style={styles.to}>to {ride.destination}</Text>
-
-        <View style={{ marginTop: spacing.md }}>
-          <StatusChip status={ride.status} />
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <StatusChip status={ride.status} dark />
+            <Text style={styles.heroId}>#{ride.id.slice(-8)}</Text>
+          </View>
+          <RouteLine pickup={ride.pickup} destination={ride.destination} dark large />
+          <View style={styles.heroDivider} />
+          <StatusStepper status={ride.status} dark />
+          <View style={styles.heroStats}>
+            <HeroStat label="Fare" value={`₹${ride.estimatedFare}`} />
+            <HeroStat label="Distance" value={`${ride.estimatedDistanceKm} km`} />
+          </View>
         </View>
-
-        <StatusStepper status={ride.status} />
 
         <ErrorBanner message={error} />
 
+        <View style={styles.peopleRow}>
+          <PersonCard icon="person" role="Customer" name={ride.customer?.name || '—'} />
+          <PersonCard
+            icon="car-sport"
+            role="Driver"
+            name={ride.driver?.name || 'Unassigned'}
+            muted={!ride.driver}
+          />
+        </View>
+
         <View style={styles.panel}>
-          <MetaRow label="Booking" value={`#${ride.id.slice(-8)}`} />
-          <MetaRow label="Fare" value={`₹${ride.estimatedFare}`} />
-          <MetaRow label="Distance" value={`${ride.estimatedDistanceKm} km`} />
           <MetaRow label="Requested" value={new Date(ride.requestedAt).toLocaleString()} />
-          <MetaRow label="Customer" value={ride.customer?.name || '—'} />
-          <MetaRow label="Driver" value={ride.driver?.name || 'Unassigned'} />
           {ride.notes ? <MetaRow label="Notes" value={ride.notes} /> : null}
           {ride.driverLocation?.lat != null ? (
             <MetaRow
               label="Driver GPS (mock)"
               value={`${ride.driverLocation.lat}, ${ride.driverLocation.lng}`}
+              last
             />
-          ) : null}
+          ) : (
+            <MetaRow label="Booked" value={new Date(ride.createdAt || ride.requestedAt).toLocaleString()} last />
+          )}
         </View>
 
         {ride.driverLocation?.lat != null ? (
@@ -149,6 +165,7 @@ export default function RideDetailScreen() {
             <View style={{ marginBottom: spacing.md }}>
               <Button
                 title="Open in OpenStreetMap"
+                icon="open-outline"
                 variant="secondary"
                 onPress={() => {
                   const { lat, lng } = ride.driverLocation;
@@ -164,6 +181,8 @@ export default function RideDetailScreen() {
         {user?.role === 'DRIVER' && ride.status === 'REQUESTED' ? (
           <Button
             title="Accept ride"
+            icon="checkmark"
+            variant="lime"
             onPress={() => acceptMutation.mutate()}
             loading={acceptMutation.isPending}
             disabled={busy}
@@ -174,6 +193,8 @@ export default function RideDetailScreen() {
           <View style={{ marginTop: spacing.sm }}>
             <Button
               title={`Mark ${statusLabel(next)}`}
+              icon="arrow-forward"
+              variant="lime"
               onPress={() => statusMutation.mutate(next)}
               loading={statusMutation.isPending}
               disabled={busy}
@@ -202,29 +223,64 @@ export default function RideDetailScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.historyTitle}>Status history</Text>
+        <SectionTitle>Status history</SectionTitle>
         {(ride.history || []).length === 0 ? (
           <Text style={styles.meta}>No history yet.</Text>
         ) : (
-          (ride.history || []).map((h) => (
-            <View key={h.id} style={styles.historyRow}>
-              <Text style={styles.historyText}>
-                {h.previousStatus || '—'} → {h.newStatus}
-              </Text>
-              <Text style={styles.historyTime}>
-                {new Date(h.timestamp).toLocaleString()}
-              </Text>
-            </View>
-          ))
+          <View style={styles.timeline}>
+            {(ride.history || []).map((h, i, arr) => {
+              const tone = statusTone[h.newStatus] || statusTone.REQUESTED;
+              return (
+                <View key={h.id} style={styles.tlRow}>
+                  <View style={styles.tlRail}>
+                    <View style={[styles.tlDot, { backgroundColor: tone.bg }]}>
+                      <Ionicons name={tone.icon} size={14} color={tone.fg} />
+                    </View>
+                    {i < arr.length - 1 ? <View style={styles.tlLine} /> : null}
+                  </View>
+                  <View style={styles.tlBody}>
+                    <Text style={styles.historyText}>{tone.label}</Text>
+                    <Text style={styles.historyTime}>
+                      {h.previousStatus ? `from ${statusLabel(h.previousStatus)} · ` : ''}
+                      {new Date(h.timestamp).toLocaleString()}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </Screen>
   );
 }
 
-function MetaRow({ label, value }) {
+function HeroStat({ label, value }) {
   return (
-    <View style={styles.metaRow}>
+    <View style={styles.heroStat}>
+      <Text style={styles.heroStatLabel}>{label}</Text>
+      <Text style={styles.heroStatValue}>{value}</Text>
+    </View>
+  );
+}
+
+function PersonCard({ icon, role, name, muted }) {
+  return (
+    <View style={styles.person}>
+      <View style={styles.personIcon}>
+        <Ionicons name={icon} size={16} color={colors.ink} />
+      </View>
+      <Text style={styles.personRole}>{role}</Text>
+      <Text style={[styles.personName, muted && { color: colors.mutedSoft }]} numberOfLines={1}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+function MetaRow({ label, value, last }) {
+  return (
+    <View style={[styles.metaRow, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.metaLabel}>{label}</Text>
       <Text style={styles.metaValue}>{value}</Text>
     </View>
@@ -232,40 +288,88 @@ function MetaRow({ label, value }) {
 }
 
 const styles = StyleSheet.create({
-  from: {
+  hero: {
+    backgroundColor: colors.ink,
+    borderRadius: radii.xl,
+    padding: spacing.lg - 4,
+    marginBottom: spacing.md,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  heroId: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.onDarkMuted },
+  heroDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.onDarkFaint,
+    marginVertical: spacing.md,
+  },
+  heroStats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  heroStat: {
+    flex: 1,
+    backgroundColor: colors.onDarkFaint,
+    borderRadius: radii.md,
+    padding: spacing.md - 2,
+  },
+  heroStatLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 11,
+    color: colors.onDarkMuted,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  heroStatValue: {
+    marginTop: 2,
     fontFamily: fonts.display,
-    fontSize: 30,
-    color: colors.ink,
-    letterSpacing: -0.8,
-    lineHeight: 36,
+    fontSize: 22,
+    color: colors.white,
+    letterSpacing: -0.5,
   },
-  to: {
-    marginTop: 4,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.muted,
-  },
-  panel: {
+  peopleRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  person: {
+    flex: 1,
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.lg,
+  },
+  personIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  personRole: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 11,
+    color: colors.muted,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  personName: { marginTop: 2, fontFamily: fonts.displaySemi, fontSize: 16, color: colors.ink },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
   },
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: spacing.md,
-    paddingVertical: 8,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  metaLabel: {
-    fontFamily: fonts.bodyMedium,
-    color: colors.muted,
-    fontSize: 13,
-  },
+  metaLabel: { fontFamily: fonts.bodyMedium, color: colors.muted, fontSize: 13 },
   metaValue: {
     flex: 1,
     textAlign: 'right',
@@ -274,26 +378,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   meta: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  historyTitle: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-    fontFamily: fonts.displaySemi,
-    fontSize: 18,
-    color: colors.ink,
+  timeline: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
   },
-  historyRow: {
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+  tlRow: { flexDirection: 'row', gap: 14 },
+  tlRail: { alignItems: 'center', width: 28 },
+  tlDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  historyText: {
-    color: colors.ink,
-    fontFamily: fonts.bodySemi,
-  },
-  historyTime: {
-    color: colors.muted,
-    fontSize: 12,
-    marginTop: 2,
-    fontFamily: fonts.body,
-  },
+  tlLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
+  tlBody: { flex: 1, paddingBottom: spacing.md },
+  historyText: { color: colors.ink, fontFamily: fonts.bodyBold, fontSize: 15 },
+  historyTime: { color: colors.muted, fontSize: 12, marginTop: 2, fontFamily: fonts.body },
 });

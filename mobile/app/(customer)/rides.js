@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
-  Button,
   EmptyState,
   ErrorBanner,
   LogoutLink,
+  Pagination,
   RideRow,
   Screen,
   ScreenHeader,
@@ -32,7 +32,7 @@ export default function CustomerRidesScreen() {
     <Screen>
       <ScreenHeader
         title="My rides"
-        subtitle="Open a booking to follow live status."
+        subtitle="Open a booking to follow its live status."
         right={<LogoutLink onPress={logout} />}
       />
 
@@ -43,9 +43,9 @@ export default function CustomerRidesScreen() {
 
       {query.isLoading ? (
         <>
-          <Skeleton />
-          <Skeleton />
-          <Skeleton />
+          <Skeleton height={150} />
+          <Skeleton height={150} />
+          <Skeleton height={150} />
         </>
       ) : (
         <FlatList
@@ -57,39 +57,17 @@ export default function CustomerRidesScreen() {
             <RefreshControl
               refreshing={query.isFetching && !query.isLoading}
               onRefresh={query.refetch}
-              tintColor={colors.accent}
+              tintColor={colors.ink}
             />
           }
           ListEmptyComponent={
             <EmptyState
+              icon="car-outline"
               title="No bookings yet"
               message="Create your first trip from the Book tab."
             />
           }
-          ListFooterComponent={
-            totalPages > 1 ? (
-              <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Previous"
-                      variant="secondary"
-                      disabled={page <= 1}
-                      onPress={() => setPage((p) => Math.max(1, p - 1))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title={`Next (${page}/${totalPages})`}
-                      variant="secondary"
-                      disabled={page >= totalPages}
-                      onPress={() => setPage((p) => p + 1)}
-                    />
-                  </View>
-                </View>
-              </View>
-            ) : null
-          }
+          ListFooterComponent={<Pagination page={page} totalPages={totalPages} onChange={setPage} />}
           renderItem={({ item }) => (
             <RideRow
               item={item}

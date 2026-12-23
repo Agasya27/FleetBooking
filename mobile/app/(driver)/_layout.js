@@ -3,15 +3,17 @@ import { ActivityIndicator, View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/features/auth/AuthContext.js';
-import { colors, fonts } from '../../src/theme.js';
+import { useTabScreenOptions } from '../../src/components/tabBarOptions.js';
+import { colors } from '../../src/theme.js';
 
 export default function DriverLayout() {
+  const tabOptions = useTabScreenOptions();
   const { user, booting } = useAuth();
 
   if (booting) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas }}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.ink} />
       </View>
     );
   }
@@ -20,18 +22,7 @@ export default function DriverLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.mutedSoft,
-        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 12, marginBottom: 4 },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 64,
-          paddingTop: 6,
-        },
-      }}
+      screenOptions={tabOptions}
     >
       <Tabs.Screen
         name="available"

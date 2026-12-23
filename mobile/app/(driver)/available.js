@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, RefreshControl, Text } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorBanner,
   LogoutLink,
+  RouteLine,
   Screen,
   ScreenHeader,
   Skeleton,
@@ -16,7 +17,7 @@ import {
 import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, fonts, spacing } from '../../src/theme.js';
+import { colors, fonts, radii, spacing } from '../../src/theme.js';
 
 export default function AvailableRidesScreen() {
   const { logout, user } = useAuth();
@@ -58,6 +59,13 @@ export default function AvailableRidesScreen() {
         right={<LogoutLink onPress={logout} />}
       />
 
+      <View style={styles.liveRow}>
+        <View style={styles.liveDot} />
+        <Text style={styles.liveText}>
+          Live · {items.length} open {items.length === 1 ? 'request' : 'requests'} · refreshes every 5s
+        </Text>
+      </View>
+
       <ErrorBanner
         message={error || (query.isError ? formatApiErrorMessage(query.error) : '')}
         onRetry={() => query.refetch()}
@@ -65,8 +73,8 @@ export default function AvailableRidesScreen() {
 
       {query.isLoading ? (
         <>
-          <Skeleton />
-          <Skeleton />
+          <Skeleton height={220} />
+          <Skeleton height={220} />
         </>
       ) : (
         <FlatList
@@ -78,31 +86,32 @@ export default function AvailableRidesScreen() {
             <RefreshControl
               refreshing={query.isFetching && !query.isLoading}
               onRefresh={query.refetch}
-              tintColor={colors.accent}
+              tintColor={colors.ink}
             />
           }
           ListEmptyComponent={
             <EmptyState
+              icon="radio-outline"
               title="No open requests"
               message="New customer requests will appear here automatically."
             />
           }
           renderItem={({ item }) => (
             <Card>
-              <Text style={{ fontFamily: fonts.bodySemi, color: colors.muted, marginBottom: 6, fontSize: 12 }}>
-                Booking #{item.id.slice(-8)}
-              </Text>
-              <Text style={{ fontFamily: fonts.displaySemi, fontSize: 17, color: colors.ink, lineHeight: 24 }}>
-                {item.pickup}
-                <Text style={{ color: colors.mutedSoft, fontFamily: fonts.body }}>  →  </Text>
-                {item.destination}
-              </Text>
-              <Text style={{ fontFamily: fonts.body, color: colors.muted, marginTop: 8, marginBottom: spacing.md }}>
-                {item.customer?.name || 'Customer'} · ₹{item.estimatedFare} ·{' '}
+              <View style={styles.cardTop}>
+                <View style={styles.idPill}>
+                  <Text style={styles.idText}>#{item.id.slice(-8)}</Text>
+                </View>
+                <Text style={styles.fare}>₹{item.estimatedFare}</Text>
+              </View>
+              <RouteLine pickup={item.pickup} destination={item.destination} />
+              <Text style={styles.meta}>
+                {item.customer?.name || 'Customer'} ·{' '}
                 {new Date(item.requestedAt).toLocaleString()}
               </Text>
               <Button
                 title="Accept ride"
+                icon="checkmark"
                 onPress={() => acceptMutation.mutate(item.id)}
                 loading={acceptingId === item.id}
                 disabled={!!acceptingId}
@@ -114,3 +123,35 @@ export default function AvailableRidesScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  liveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: spacing.md,
+  },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
+  liveText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  idPill: {
+    backgroundColor: colors.canvas,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  idText: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.muted },
+  fare: { fontFamily: fonts.display, fontSize: 22, color: colors.ink, letterSpacing: -0.6 },
+  meta: {
+    fontFamily: fonts.body,
+    color: colors.muted,
+    fontSize: 13,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+  },
+});
