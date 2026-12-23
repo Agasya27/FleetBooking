@@ -160,4 +160,44 @@ describe('FleetBooking API', () => {
     expect(metrics.body.data.completedRides).toBe(1);
     expect(metrics.body.data.totalCompletedRevenue).toBe(110);
   });
+
+  it('9. Same Idempotency-Key returns the same ride instead of creating a duplicate', async () => {
+    const token = await login('customer@fleetbook.test');
+    const send = () =>
+      request(app)
+        .post('/api/rides')
+        .set('Authorization', `Bearer ${token}`)
+        .set('Idempotency-Key', 'test-key-12345678')
+        .send({
+          pickup: 'Idem A',
+          destination: 'Idem B',
+          requestedAt: new Date().toISOString(),
+          distanceKm: 5,
+        });
+
+    const [first, second] = await Promise.all([send(), send()]);
+    expect([first.status, second.status].sort()).toEqual([200, 201]);
+    expect(first.body.data.id).toBe(second.body.data.id);
+
+    const list = await request(app)
+      .get('/api/rides?limit=50')
+      .set('Authorization', `Bearer ${token}`);
+    expect(list.body.data.items.filter((r) => r.pickup === 'Idem A')).toHaveLength(1);
+  });
+
+  it('10. Identical booking submitted twice in quick succession is rejected', async () => {
+    const token = await login('customer@fleetbook.test');
+    const body = {
+      pickup: 'Dup A',
+      destination: 'Dup B',
+      requestedAt: new Date().toISOString(),
+      distanceKm: 3,
+    };
+    const first = await createBooking(token, body);
+    const second = await createBooking(token, body);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe('DUPLICATE_BOOKING');
+  });
 });

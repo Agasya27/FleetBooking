@@ -75,26 +75,67 @@ async function recordHistory(rideId, previousStatus, newStatus, changedBy) {
   });
 }
 
-export async function createRide(customer, payload) {
-  const estimatedFare = calculateFare(
-    payload.distanceKm,
-    env.baseFare,
-    env.perKmRate
-  );
+// An identical booking from the same customer inside this window is treated as a double submit.
+const DUPLICATE_WINDOW_MS = 10_000;
 
-  const ride = await Ride.create({
+/**
+ * Creates a ride. Duplicate submissions are controlled in two layers:
+ *  1. Idempotency-Key: same key => same ride returned (race-safe via unique index).
+ *  2. Content guard: identical pickup/destination/time from the same customer within
+ *     DUPLICATE_WINDOW_MS is rejected with 409 DUPLICATE_BOOKING.
+ * Returns { ride, replayed }.
+ */
+export async function createRide(customer, payload, idempotencyKey) {
+  if (idempotencyKey) {
+    const existing = await Ride.findOne({ customerId: customer._id, idempotencyKey });
+    if (existing) return { ride: serializeRide(existing), replayed: true };
+  }
+
+  const pickup = payload.pickup.trim();
+  const destination = payload.destination.trim();
+
+  const duplicate = await Ride.findOne({
     customerId: customer._id,
-    pickup: payload.pickup.trim(),
-    destination: payload.destination.trim(),
-    estimatedDistanceKm: payload.distanceKm,
-    estimatedFare,
-    status: 'REQUESTED',
+    pickup,
+    destination,
     requestedAt: payload.requestedAt,
-    notes: payload.notes ? String(payload.notes).trim() : '',
+    status: 'REQUESTED',
+    createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
   });
+  if (duplicate) {
+    throw new AppError(
+      409,
+      'DUPLICATE_BOOKING',
+      'An identical booking was just submitted. Check My rides before booking again.'
+    );
+  }
+
+  const estimatedFare = calculateFare(payload.distanceKm, env.baseFare, env.perKmRate);
+
+  let ride;
+  try {
+    ride = await Ride.create({
+      customerId: customer._id,
+      pickup,
+      destination,
+      estimatedDistanceKm: payload.distanceKm,
+      estimatedFare,
+      status: 'REQUESTED',
+      requestedAt: payload.requestedAt,
+      notes: payload.notes ? String(payload.notes).trim() : '',
+      idempotencyKey: idempotencyKey || undefined,
+    });
+  } catch (err) {
+    // Two simultaneous requests with the same key: the unique index lets only one through.
+    if (err?.code === 11000 && idempotencyKey) {
+      const winner = await Ride.findOne({ customerId: customer._id, idempotencyKey });
+      if (winner) return { ride: serializeRide(winner), replayed: true };
+    }
+    throw err;
+  }
 
   await recordHistory(ride._id, null, 'REQUESTED', customer._id);
-  return serializeRide(ride);
+  return { ride: serializeRide(ride), replayed: false };
 }
 
 export async function listRides(user, query) {

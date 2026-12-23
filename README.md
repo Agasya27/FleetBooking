@@ -29,6 +29,7 @@ docs/        Architecture notes
 - [x] Driver status updates along lifecycle
 - [x] Admin metrics + filtered ride list
 - [x] Invalid transition rejection
+- [x] **Duplicate-booking control** — `Idempotency-Key` header (unique index) + 10s identical-booking guard (`409 DUPLICATE_BOOKING`)
 - [x] Ride status history records
 - [x] Loading / error / empty states
 - [x] ≥5 API tests (Vitest + Supertest)

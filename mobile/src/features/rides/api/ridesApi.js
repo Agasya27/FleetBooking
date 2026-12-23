@@ -35,8 +35,13 @@ export const ridesApi = {
     }
     return data;
   },
-  create(payload) {
-    return apiClient(ENDPOINTS.RIDES.CREATE, { method: 'POST', body: payload });
+  /** idempotencyKey makes retries / double-taps resolve to the same ride on the server. */
+  create(payload, idempotencyKey) {
+    return apiClient(ENDPOINTS.RIDES.CREATE, {
+      method: 'POST',
+      body: payload,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    });
   },
   getById(id) {
     return apiClient(ENDPOINTS.RIDES.BY_ID(id));

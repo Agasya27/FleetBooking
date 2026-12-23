@@ -17,6 +17,8 @@ const rideSchema = new mongoose.Schema(
     },
     requestedAt: { type: Date, required: true },
     notes: { type: String, default: '', trim: true },
+    // Client-supplied key so a retried / double-submitted booking maps to one ride.
+    idempotencyKey: { type: String, default: undefined },
     // Optional: mock driver GPS for demo (no real Maps SDK required)
     driverLocation: {
       lat: { type: Number, default: null },
@@ -30,5 +32,10 @@ const rideSchema = new mongoose.Schema(
 rideSchema.index({ status: 1, requestedAt: -1 });
 rideSchema.index({ customerId: 1, createdAt: -1 });
 rideSchema.index({ driverId: 1, status: 1 });
+// One ride per (customer, idempotency key). Partial so rides without a key are unaffected.
+rideSchema.index(
+  { customerId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 
 export const Ride = mongoose.model('Ride', rideSchema);

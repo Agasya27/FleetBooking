@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../middleware/auth.js';
-import { success } from '../middleware/errorHandler.js';
+import { AppError, success } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 import * as rideService from '../services/rideService.js';
 
@@ -20,8 +20,13 @@ router.post(
   }),
   async (req, res, next) => {
     try {
-      const ride = await rideService.createRide(req.user, req.body);
-      success(res, ride, 201);
+      const key = req.get('Idempotency-Key');
+      if (key !== undefined && (key.length < 8 || key.length > 100)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Idempotency-Key must be 8-100 characters');
+      }
+      const { ride, replayed } = await rideService.createRide(req.user, req.body, key);
+      if (replayed) res.set('Idempotent-Replay', 'true');
+      success(res, ride, replayed ? 200 : 201);
     } catch (err) {
       next(err);
     }
