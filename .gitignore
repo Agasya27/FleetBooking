@@ -12,3 +12,5 @@ mobile/node_modules/
 mobile/dist-android/
 mobile/dist-check/
 skills/
+# Personal demo script (not part of submission)
+docs/DEMO_SCRIPT.md

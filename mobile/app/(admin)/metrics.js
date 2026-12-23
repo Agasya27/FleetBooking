@@ -39,10 +39,10 @@ export default function AdminMetricsScreen() {
   const total = m?.totalRides || 0;
   const segments = m
     ? [
-        { key: 'req', value: m.requestedRides, color: colors.info },
-        { key: 'act', value: m.activeRides, color: colors.lime },
-        { key: 'done', value: m.completedRides, color: colors.accent },
-        { key: 'can', value: m.cancelledRides, color: colors.danger },
+        { key: 'req', count: m.requestedRides, color: colors.info },
+        { key: 'act', count: m.activeRides, color: colors.lime },
+        { key: 'done', count: m.completedRides, color: colors.accent },
+        { key: 'can', count: m.cancelledRides, color: colors.danger },
       ]
     : [];
 
@@ -97,9 +97,9 @@ export default function AdminMetricsScreen() {
                 {total === 0 ? (
                   <View style={{ flex: 1, backgroundColor: colors.canvasDeep }} />
                 ) : (
-                  segments.map((s) =>
-                    s.value > 0 ? (
-                      <View key={s.key} style={{ flex: s.value, backgroundColor: s.color }} />
+                  segments.map(({ key, count, color }) =>
+                    count > 0 ? (
+                      <View key={key} style={{ flex: count, backgroundColor: color }} />
                     ) : null
                   )
                 )}

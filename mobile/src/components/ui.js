@@ -142,6 +142,7 @@ export function ChipSelect({ options, value, onChange }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.chipSelectScroll}
       contentContainerStyle={styles.chipSelectRow}
     >
       {options.map((opt) => {
@@ -448,7 +449,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
   },
 
-  chipSelectRow: { gap: spacing.sm, paddingVertical: 2, paddingRight: spacing.lg },
+  // flexGrow: 0 stops the horizontal scroller from stretching to fill the column.
+  chipSelectScroll: { flexGrow: 0, flexShrink: 0 },
+  chipSelectRow: { gap: spacing.sm, paddingVertical: 2, paddingRight: spacing.lg, alignItems: 'center' },
   pill: {
     paddingHorizontal: 14,
     paddingVertical: 9,
