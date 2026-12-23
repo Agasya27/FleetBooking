@@ -59,9 +59,11 @@ Auth: send `Authorization: Bearer <token>` unless noted.
 }
 ```
 
+**Headers (optional):** `Idempotency-Key: <8-100 chars>` — retrying with the same key returns the original ride (`200`, response header `Idempotent-Replay: true`) rather than creating a duplicate.
+
 **Success (201):** ride object with `status: "REQUESTED"`, `estimatedFare`, ids, timestamps.
 
-**Errors:** `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403)
+**Errors:** `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `DUPLICATE_BOOKING` (409 — identical booking from the same customer within 10s)
 
 ---
 

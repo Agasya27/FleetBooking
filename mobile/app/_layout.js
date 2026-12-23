@@ -40,7 +40,7 @@ export default function RootLayout() {
               <Stack.Screen name="(customer)" options={{ headerShown: false }} />
               <Stack.Screen name="(driver)" options={{ headerShown: false }} />
               <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-              <Stack.Screen name="ride/[id]" options={{ title: 'Ride details' }} />
+              <Stack.Screen name="ride/[id]" options={{ title: 'Ride details', headerBackTitle: 'Back' }} />
             </Stack>
           </AuthProvider>
         </QueryClientProvider>

@@ -39,3 +39,10 @@ External: OpenStreetMap tiles (Leaflet WebView) for mock driver GPS
 - `rides.status + requestedAt` — available ride list
 - `rides.customerId + createdAt` — customer history
 - `rides.driverId + status` — driver assigned list
+- `rides.customerId + idempotencyKey` unique, partial (only when a key is sent) — makes duplicate/retried bookings resolve to one ride
+
+## Duplicate booking control (Scenario 4)
+
+- **UI:** the Request button is disabled while the request is in flight.
+- **Idempotency-Key (optional header):** the app sends one key per booking attempt and reuses it on retry. The server returns the existing ride (`200`, `Idempotent-Replay: true`) instead of creating another. Concurrent same-key requests are resolved by a unique partial index; the loser re-reads the winner.
+- **Content guard:** an identical pickup/destination/requested-time from the same customer within 10 seconds while still `REQUESTED` returns `409 DUPLICATE_BOOKING`.

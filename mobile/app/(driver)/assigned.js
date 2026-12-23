@@ -40,8 +40,8 @@ export default function AssignedRidesScreen() {
 
       {query.isLoading ? (
         <>
-          <Skeleton />
-          <Skeleton />
+          <Skeleton height={150} />
+          <Skeleton height={150} />
         </>
       ) : (
         <FlatList
@@ -53,11 +53,12 @@ export default function AssignedRidesScreen() {
             <RefreshControl
               refreshing={query.isFetching && !query.isLoading}
               onRefresh={query.refetch}
-              tintColor={colors.accent}
+              tintColor={colors.ink}
             />
           }
           ListEmptyComponent={
             <EmptyState
+              icon="car-sport-outline"
               title="Nothing assigned"
               message="Accept a ride from the Available tab to get started."
             />

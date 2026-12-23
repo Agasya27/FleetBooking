@@ -41,7 +41,7 @@ export function DriverMap({ lat, lng, label = 'Driver (mock)' }) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.caption}>Map · OpenStreetMap (mock GPS)</Text>
+      <Text style={styles.caption}>Driver location · OpenStreetMap (mock GPS)</Text>
       <WebView
         originWhitelist={['*']}
         source={{ html }}
@@ -57,7 +57,7 @@ export function DriverMap({ lat, lng, label = 'Driver (mock)' }) {
 const styles = StyleSheet.create({
   wrap: {
     marginBottom: spacing.md,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   map: {
-    height: 200,
+    height: 220,
     backgroundColor: colors.canvasDeep,
   },
 });
