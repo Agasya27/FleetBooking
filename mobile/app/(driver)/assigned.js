@@ -1,32 +1,37 @@
 import React from 'react';
-import { FlatList, RefreshControl, Text } from 'react-native';
+import { FlatList, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
-  Card,
   EmptyState,
   ErrorBanner,
+  LogoutLink,
+  RideRow,
   Screen,
+  ScreenHeader,
   Skeleton,
-  StatusChip,
-  Subtitle,
-  Title,
 } from '../../src/components/ui.js';
+import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
 import { colors, spacing } from '../../src/theme.js';
 
 export default function AssignedRidesScreen() {
+  const { logout } = useAuth();
   const router = useRouter();
   const query = useQuery({
     queryKey: ['rides', 'assigned'],
-    queryFn: () => ridesApi.list({ scope: 'mine' }),
+    queryFn: () => ridesApi.list({ scope: 'mine', page: 1, limit: 20 }),
   });
+  const items = query.data?.items || [];
 
   return (
     <Screen>
-      <Title>My rides</Title>
-      <Subtitle>Assigned trips and status updates.</Subtitle>
+      <ScreenHeader
+        title="My rides"
+        subtitle="Assigned trips — tap to update status."
+        right={<LogoutLink onPress={logout} />}
+      />
 
       <ErrorBanner
         message={query.isError ? formatApiErrorMessage(query.error) : ''}
@@ -40,23 +45,29 @@ export default function AssignedRidesScreen() {
         </>
       ) : (
         <FlatList
-          data={query.data || []}
+          data={items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xl }}
+          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={query.isFetching} onRefresh={query.refetch} tintColor={colors.accent} />
+            <RefreshControl
+              refreshing={query.isFetching && !query.isLoading}
+              onRefresh={query.refetch}
+              tintColor={colors.accent}
+            />
           }
           ListEmptyComponent={
-            <EmptyState title="Nothing assigned" message="Accept a ride from the Available tab." />
+            <EmptyState
+              title="Nothing assigned"
+              message="Accept a ride from the Available tab to get started."
+            />
           }
           renderItem={({ item }) => (
-            <Card onPress={() => router.push(`/ride/${item.id}`)}>
-              <StatusChip status={item.status} />
-              <Text style={{ marginTop: 8, fontWeight: '700', color: colors.ink, fontSize: 16 }}>
-                {item.pickup} → {item.destination}
-              </Text>
-              <Text style={{ color: colors.muted, marginTop: 4 }}>₹{item.estimatedFare}</Text>
-            </Card>
+            <RideRow
+              item={item}
+              onPress={() => router.push(`/ride/${item.id}`)}
+              meta={item.customer?.name ? `Customer · ${item.customer.name}` : undefined}
+            />
           )}
         />
       )}

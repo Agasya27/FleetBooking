@@ -18,8 +18,22 @@ function buildQuery(params = {}) {
 }
 
 export const ridesApi = {
-  list(params) {
-    return apiClient(`${ENDPOINTS.RIDES.LIST}${buildQuery(params)}`);
+  /**
+   * Returns { items, page, limit, total, totalPages }
+   */
+  async list(params) {
+    const data = await apiClient(`${ENDPOINTS.RIDES.LIST}${buildQuery(params)}`);
+    // Back-compat if an older server returned a bare array
+    if (Array.isArray(data)) {
+      return {
+        items: data,
+        page: 1,
+        limit: data.length,
+        total: data.length,
+        totalPages: 1,
+      };
+    }
+    return data;
   },
   create(payload) {
     return apiClient(ENDPOINTS.RIDES.CREATE, { method: 'POST', body: payload });

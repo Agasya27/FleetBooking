@@ -1,5 +1,7 @@
 # FleetBooking Architecture
 
+![Architecture diagram](./architecture-diagram.svg)
+
 ```
 Expo mobile app
     → feature API modules (authApi / ridesApi / adminApi)
@@ -9,6 +11,8 @@ Expo mobile app
     → services + rideRules.js
     → Mongoose models
     → MongoDB
+
+External: OpenStreetMap tiles (Leaflet WebView) for mock driver GPS
 ```
 
 ## Decisions (short)

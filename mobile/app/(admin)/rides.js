@@ -1,23 +1,25 @@
-import React, { useMemo, useState } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
-  Card,
+  Button,
   EmptyState,
   ErrorBanner,
   Field,
+  LogoutLink,
+  RideRow,
   Screen,
+  ScreenHeader,
   Skeleton,
-  StatusChip,
-  Subtitle,
-  Title,
 } from '../../src/components/ui.js';
+import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, spacing } from '../../src/theme.js';
+import { colors, radii, spacing } from '../../src/theme.js';
 
 export default function AdminRidesScreen() {
+  const { logout } = useAuth();
   const router = useRouter();
   const [status, setStatus] = useState('');
   const [customer, setCustomer] = useState('');
@@ -29,32 +31,54 @@ export default function AdminRidesScreen() {
     [status, customer, driver, date]
   );
 
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [status, customer, driver, date]);
+
   const query = useQuery({
-    queryKey: ['rides', 'admin', params],
-    queryFn: () => ridesApi.list(params),
+    queryKey: ['rides', 'admin', params, page],
+    queryFn: () => ridesApi.list({ ...params, page, limit: 10 }),
   });
+  const items = query.data?.items || [];
+  const totalPages = query.data?.totalPages || 1;
 
   return (
     <Screen>
-      <Title>All rides</Title>
-      <Subtitle>Filter by status, customer, driver, or date.</Subtitle>
+      <ScreenHeader
+        title="All rides"
+        subtitle="Filter by status, people, or date."
+        right={<LogoutLink onPress={logout} />}
+      />
 
-      <Field
-        label="Status (REQUESTED, ACCEPTED, …)"
-        value={status}
-        onChangeText={setStatus}
-        autoCapitalize="characters"
-        placeholder="Leave blank for all"
-      />
-      <Field label="Customer name/email" value={customer} onChangeText={setCustomer} />
-      <Field label="Driver name/email" value={driver} onChangeText={setDriver} />
-      <Field
-        label="Date (YYYY-MM-DD)"
-        value={date}
-        onChangeText={setDate}
-        autoCapitalize="none"
-        placeholder="2026-12-22"
-      />
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderRadius: radii.lg,
+          borderWidth: 1,
+          borderColor: colors.border,
+          padding: spacing.md,
+          marginBottom: spacing.md,
+        }}
+      >
+        <Field
+          label="Status"
+          value={status}
+          onChangeText={setStatus}
+          autoCapitalize="characters"
+          placeholder="REQUESTED, ACCEPTED…"
+        />
+        <Field label="Customer" value={customer} onChangeText={setCustomer} placeholder="Name or email" />
+        <Field label="Driver" value={driver} onChangeText={setDriver} placeholder="Name or email" />
+        <Field
+          label="Date"
+          value={date}
+          onChangeText={setDate}
+          autoCapitalize="none"
+          placeholder="YYYY-MM-DD"
+        />
+      </View>
 
       <ErrorBanner
         message={query.isError ? formatApiErrorMessage(query.error) : ''}
@@ -68,23 +92,51 @@ export default function AdminRidesScreen() {
         </>
       ) : (
         <FlatList
-          data={query.data || []}
+          data={items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={query.isFetching} onRefresh={query.refetch} tintColor={colors.accent} />
+            <RefreshControl
+              refreshing={query.isFetching && !query.isLoading}
+              onRefresh={() => {
+                setPage(1);
+                query.refetch();
+              }}
+              tintColor={colors.accent}
+            />
           }
-          ListEmptyComponent={<EmptyState title="No rides match" message="Try clearing filters." />}
+          ListEmptyComponent={
+            <EmptyState title="No rides match" message="Try clearing one or more filters." />
+          }
+          ListFooterComponent={
+            totalPages > 1 ? (
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Previous"
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onPress={() => setPage((p) => Math.max(1, p - 1))}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title={`Next (${page}/${totalPages})`}
+                    variant="secondary"
+                    disabled={page >= totalPages}
+                    onPress={() => setPage((p) => p + 1)}
+                  />
+                </View>
+              </View>
+            ) : null
+          }
           renderItem={({ item }) => (
-            <Card onPress={() => router.push(`/ride/${item.id}`)}>
-              <StatusChip status={item.status} />
-              <Text style={{ marginTop: 8, fontWeight: '700', color: colors.ink }}>
-                {item.pickup} → {item.destination}
-              </Text>
-              <Text style={{ color: colors.muted, marginTop: 4 }}>
-                {item.customer?.name || '—'} · {item.driver?.name || 'Unassigned'} · ₹{item.estimatedFare}
-              </Text>
-            </Card>
+            <RideRow
+              item={item}
+              onPress={() => router.push(`/ride/${item.id}`)}
+              meta={`#${item.id.slice(-6)} · ${item.customer?.name || '—'} · ${item.driver?.name || 'Unassigned'}`}
+            />
           )}
         />
       )}

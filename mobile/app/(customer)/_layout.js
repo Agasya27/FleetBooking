@@ -1,17 +1,40 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
+import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../src/theme.js';
+import { useAuth } from '../../src/features/auth/AuthContext.js';
+import { colors, fonts } from '../../src/theme.js';
 
 export default function CustomerLayout() {
+  const { user, booting } = useAuth();
+
+  if (booting) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas }}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  if (!user) return <Redirect href="/login" />;
+  if (user.role !== 'CUSTOMER') return <Redirect href="/" />;
+
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.canvas },
-        headerShadowVisible: false,
+        headerShown: false,
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarInactiveTintColor: colors.mutedSoft,
+        tabBarLabelStyle: {
+          fontFamily: fonts.bodySemi,
+          fontSize: 12,
+          marginBottom: 4,
+        },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 64,
+          paddingTop: 6,
+        },
       }}
     >
       <Tabs.Screen
@@ -19,7 +42,7 @@ export default function CustomerLayout() {
         options={{
           title: 'Book',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="car-outline" size={size} color={color} />
+            <Ionicons name="navigate-circle-outline" size={size} color={color} />
           ),
         }}
       />
@@ -28,7 +51,7 @@ export default function CustomerLayout() {
         options={{
           title: 'My rides',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="list-outline" size={size} color={color} />
+            <Ionicons name="trail-sign-outline" size={size} color={color} />
           ),
         }}
       />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, Text } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -8,15 +8,15 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  LogoutLink,
   Screen,
+  ScreenHeader,
   Skeleton,
-  Subtitle,
-  Title,
 } from '../../src/components/ui.js';
 import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, spacing } from '../../src/theme.js';
+import { colors, fonts, spacing } from '../../src/theme.js';
 
 export default function AvailableRidesScreen() {
   const { logout, user } = useAuth();
@@ -27,9 +27,10 @@ export default function AvailableRidesScreen() {
 
   const query = useQuery({
     queryKey: ['rides', 'available'],
-    queryFn: () => ridesApi.list({ scope: 'available' }),
+    queryFn: () => ridesApi.list({ scope: 'available', page: 1, limit: 20 }),
     refetchInterval: 5000,
   });
+  const items = query.data?.items || [];
 
   const acceptMutation = useMutation({
     mutationFn: (id) => ridesApi.accept(id),
@@ -51,15 +52,11 @@ export default function AvailableRidesScreen() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Title>Available</Title>
-          <Subtitle>Hi {user?.name?.split(' ')[0]} — tap Accept on an open request.</Subtitle>
-        </View>
-        <Text style={{ color: colors.accent, fontWeight: '700', marginTop: 8 }} onPress={logout}>
-          Log out
-        </Text>
-      </View>
+      <ScreenHeader
+        title="Available"
+        subtitle={`Hi ${user?.name?.split(' ')[0] || 'driver'} — pick an open request.`}
+        right={<LogoutLink onPress={logout} />}
+      />
 
       <ErrorBanner
         message={error || (query.isError ? formatApiErrorMessage(query.error) : '')}
@@ -73,24 +70,35 @@ export default function AvailableRidesScreen() {
         </>
       ) : (
         <FlatList
-          data={query.data || []}
+          data={items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xl }}
+          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={query.isFetching} onRefresh={query.refetch} tintColor={colors.accent} />
+            <RefreshControl
+              refreshing={query.isFetching && !query.isLoading}
+              onRefresh={query.refetch}
+              tintColor={colors.accent}
+            />
           }
           ListEmptyComponent={
-            <EmptyState title="No open requests" message="New customer requests will show up here." />
+            <EmptyState
+              title="No open requests"
+              message="New customer requests will appear here automatically."
+            />
           }
           renderItem={({ item }) => (
             <Card>
-              <Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink }}>
-                {item.pickup} → {item.destination}
+              <Text style={{ fontFamily: fonts.bodySemi, color: colors.muted, marginBottom: 6, fontSize: 12 }}>
+                Booking #{item.id.slice(-8)}
               </Text>
-              <Text style={{ color: colors.muted, marginTop: 4 }}>
-                {item.customer?.name || 'Customer'} · ₹{item.estimatedFare}
+              <Text style={{ fontFamily: fonts.displaySemi, fontSize: 17, color: colors.ink, lineHeight: 24 }}>
+                {item.pickup}
+                <Text style={{ color: colors.mutedSoft, fontFamily: fonts.body }}>  →  </Text>
+                {item.destination}
               </Text>
-              <Text style={{ color: colors.muted, marginTop: 2, marginBottom: spacing.md }}>
+              <Text style={{ fontFamily: fonts.body, color: colors.muted, marginTop: 8, marginBottom: spacing.md }}>
+                {item.customer?.name || 'Customer'} · ₹{item.estimatedFare} ·{' '}
                 {new Date(item.requestedAt).toLocaleString()}
               </Text>
               <Button

@@ -9,10 +9,10 @@ import {
 } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { LinearishBrand } from '../src/components/BrandHeader.js';
-import { Button, ErrorBanner, Field, Screen, Subtitle, Title } from '../src/components/ui.js';
+import { Button, ErrorBanner, Field, Screen, Subtitle } from '../src/components/ui.js';
 import { useAuth } from '../src/features/auth/AuthContext.js';
 import { formatApiErrorMessage } from '../src/shared/ApiError.js';
-import { colors, spacing } from '../src/theme.js';
+import { colors, fonts, spacing } from '../src/theme.js';
 
 export default function LoginScreen() {
   const { login, user, booting } = useAuth();
@@ -54,10 +54,17 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <LinearishBrand />
-          <Title>Sign in</Title>
-          <Subtitle>Customer, driver, or admin — one app, role-aware screens.</Subtitle>
+
+          <Text style={styles.heading}>Welcome back</Text>
+          <Subtitle>
+            Sign in once — FleetBook opens the right workspace for your role.
+          </Subtitle>
 
           <View style={{ height: spacing.lg }} />
           <ErrorBanner message={error} />
@@ -66,9 +73,11 @@ export default function LoginScreen() {
             label="Email"
             autoCapitalize="none"
             keyboardType="email-address"
+            autoCorrect={false}
             value={email}
             onChangeText={setEmail}
             error={fieldErrors.email}
+            placeholder="you@company.com"
           />
           <Field
             label="Password"
@@ -76,13 +85,18 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             error={fieldErrors.password}
+            placeholder="Your password"
           />
 
           <Button title="Continue" onPress={onSubmit} loading={loading} disabled={loading} />
 
-          <Text style={styles.hint}>
-            Demo: customer@ / driver@ / admin@fleetbook.test — Password123!
-          </Text>
+          <View style={styles.hintBox}>
+            <Text style={styles.hintTitle}>Demo accounts</Text>
+            <Text style={styles.hint}>
+              customer@ · driver@ · admin@fleetbook.test{'\n'}
+              Password123!
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -90,12 +104,32 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingTop: spacing.xl },
-  content: { paddingBottom: spacing.xl },
+  screen: {},
+  content: { paddingBottom: spacing.xxl },
+  heading: {
+    fontFamily: fonts.display,
+    fontSize: 28,
+    color: colors.ink,
+    letterSpacing: -0.6,
+  },
+  hintBox: {
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: 14,
+    backgroundColor: colors.accentWash,
+    borderWidth: 1,
+    borderColor: colors.accentSoft,
+  },
+  hintTitle: {
+    fontFamily: fonts.bodySemi,
+    color: colors.accentDeep,
+    marginBottom: 4,
+    fontSize: 13,
+  },
   hint: {
-    marginTop: spacing.lg,
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 20,
+    fontFamily: fonts.body,
   },
 });

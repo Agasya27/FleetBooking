@@ -28,6 +28,13 @@ function serializeRide(ride, history = undefined) {
     status: ride.status,
     requestedAt: ride.requestedAt,
     notes: ride.notes || '',
+    driverLocation: ride.driverLocation?.lat != null
+      ? {
+          lat: ride.driverLocation.lat,
+          lng: ride.driverLocation.lng,
+          updatedAt: ride.driverLocation.updatedAt,
+        }
+      : null,
     createdAt: ride.createdAt,
     updatedAt: ride.updatedAt,
   };
@@ -136,12 +143,39 @@ export async function listRides(user, query) {
     }
   }
 
-  const rides = await Ride.find(filter)
-    .populate('customerId', 'name email')
-    .populate('driverId', 'name email')
-    .sort({ createdAt: -1 });
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+  const skip = (page - 1) * limit;
 
-  return rides.map((r) => serializeRide(r));
+  const [total, rides] = await Promise.all([
+    Ride.countDocuments(filter),
+    Ride.find(filter)
+      .populate('customerId', 'name email')
+      .populate('driverId', 'name email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+  ]);
+
+  return {
+    items: rides.map((r) => serializeRide(r)),
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+/** Simple mock GPS near a city center — nudges slightly on each status update. */
+function mockDriverLocation(previous) {
+  const baseLat = previous?.lat ?? 12.9716;
+  const baseLng = previous?.lng ?? 77.5946;
+  const jitter = () => (Math.random() - 0.5) * 0.01;
+  return {
+    lat: Math.round((baseLat + jitter()) * 1e6) / 1e6,
+    lng: Math.round((baseLng + jitter()) * 1e6) / 1e6,
+    updatedAt: new Date(),
+  };
 }
 
 export async function getRideById(user, rideId) {
@@ -178,9 +212,17 @@ export async function acceptRide(driver, rideId) {
     throw new AppError(404, 'NOT_FOUND', 'Ride not found');
   }
 
+  const location = mockDriverLocation(null);
+
   const ride = await Ride.findOneAndUpdate(
     { _id: rideId, status: 'REQUESTED', driverId: null },
-    { $set: { status: 'ACCEPTED', driverId: driver._id } },
+    {
+      $set: {
+        status: 'ACCEPTED',
+        driverId: driver._id,
+        driverLocation: location,
+      },
+    },
     { new: true }
   )
     .populate('customerId', 'name email')
@@ -218,6 +260,7 @@ export async function updateRideStatus(driver, rideId, newStatus) {
 
   const previous = ride.status;
   ride.status = newStatus;
+  ride.driverLocation = mockDriverLocation(ride.driverLocation);
   await ride.save();
   await recordHistory(ride._id, previous, newStatus, driver._id);
 

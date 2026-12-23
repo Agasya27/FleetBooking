@@ -32,10 +32,14 @@ docs/        Architecture notes
 - [x] Ride status history records
 - [x] Loading / error / empty states
 - [x] ≥5 API tests (Vitest + Supertest)
+- [x] **Pagination** on ride lists (`page` / `limit`)
+- [x] **Mock driver coordinates** on accept/status
+- [x] **Map display** (OpenStreetMap embed on ride detail + external link)
+- [x] **Docker Compose** for API + MongoDB
 
 ## Features not completed (optional)
 
-Maps, live GPS, WebSockets, payments, OTP, Docker, AWS deploy, CI/CD, OTA, promo codes, email/push.
+Live GPS streaming, WebSockets, payments, OTP, AWS deploy, CI/CD, promo codes, email/push, offline mode.
 
 ## Quick start
 
@@ -71,7 +75,16 @@ npx expo start
 ```powershell
 cd backend
 npm test
+npm run smoke
 ```
+
+### 4. Docker (optional)
+
+```powershell
+docker compose up --build
+```
+
+API: `http://localhost:4000` · Mongo: `mongodb://127.0.0.1:27017/fleetbooking`
 
 ## Test users
 
@@ -110,19 +123,23 @@ REQUESTED | ACCEPTED | DRIVER_ARRIVING → CANCELLED
 
 ## Assumptions
 
-- Distance is entered by the customer (no Maps).
+- Booking **distance is entered by the customer** (no Google Directions / routing API).
+- After accept, the API stores **mock driver coordinates**; the mobile app shows them on an **OpenStreetMap** embed (no Google Maps SDK / API key).
 - Fare = `BASE_FARE + distanceKm * PER_KM_RATE` (defaults ₹50 + ₹12/km).
-- Real-time updates use Query polling; WebSockets would invalidate the same queries later.
+- Near-real-time updates use TanStack Query **polling**; WebSockets would invalidate the same queries later.
 
 ## Known limitations
 
 - JWT only (no refresh token).
-- In-memory DB loses data on restart.
-- Admin filters are simple text/date query params (no pagination).
+- In-memory DB (`USE_IN_MEMORY_DB=true`) loses data on restart; use real Mongo for persistence.
+- Ride lists support **pagination** (`page` / `limit`); admin filters remain simple text/date query params.
+- Map GPS is mocked — not live device location streaming.
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md).
+![FleetBook architecture](docs/architecture-diagram.svg)
+
+Details: [docs/architecture.md](docs/architecture.md).
 
 ## GitHub
 

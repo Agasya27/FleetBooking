@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Button, ErrorBanner, Field, Screen, Subtitle, Title } from '../../src/components/ui.js';
+import {
+  Button,
+  ErrorBanner,
+  Field,
+  LogoutLink,
+  Screen,
+  ScreenHeader,
+} from '../../src/components/ui.js';
 import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, spacing } from '../../src/theme.js';
+import { colors, fonts, radii, spacing } from '../../src/theme.js';
 
 export default function BookScreen() {
   const { logout, user } = useAuth();
@@ -20,6 +27,12 @@ export default function BookScreen() {
   const [notes, setNotes] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
+
+  const estimate = useMemo(() => {
+    const d = Number(distanceKm);
+    if (Number.isNaN(d) || d < 0) return null;
+    return Math.round((50 + d * 12) * 100) / 100;
+  }, [distanceKm]);
 
   const mutation = useMutation({
     mutationFn: (payload) => ridesApi.create(payload),
@@ -54,38 +67,62 @@ export default function BookScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
-            <Title>Book a ride</Title>
-            <Subtitle>Hi {user?.name?.split(' ')[0]} — enter trip details.</Subtitle>
-          </View>
-          <Text style={styles.logout} onPress={logout}>
-            Log out
-          </Text>
-        </View>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: spacing.xxl }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <ScreenHeader
+          title="Book a ride"
+          subtitle={`Hi ${user?.name?.split(' ')[0] || 'there'} — where are we headed?`}
+          right={<LogoutLink onPress={logout} />}
+        />
 
         <ErrorBanner message={error} />
 
-        <Field label="Pickup" value={pickup} onChangeText={setPickup} error={fieldErrors.pickup} placeholder="e.g. Airport T1" />
-        <Field label="Destination" value={destination} onChangeText={setDestination} error={fieldErrors.destination} placeholder="e.g. Downtown Hotel" />
-        <Field
-          label="Requested pickup (YYYY-MM-DDTHH:mm)"
-          value={requestedAt}
-          onChangeText={setRequestedAt}
-          error={fieldErrors.requestedAt}
-          autoCapitalize="none"
-        />
-        <Field
-          label="Distance (km)"
-          value={distanceKm}
-          onChangeText={setDistanceKm}
-          keyboardType="decimal-pad"
-          error={fieldErrors.distanceKm}
-        />
-        <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Gate, luggage…" />
+        <View style={styles.panel}>
+          <Field
+            label="Pickup"
+            value={pickup}
+            onChangeText={setPickup}
+            error={fieldErrors.pickup}
+            placeholder="e.g. Airport T1"
+          />
+          <Field
+            label="Destination"
+            value={destination}
+            onChangeText={setDestination}
+            error={fieldErrors.destination}
+            placeholder="e.g. Downtown Hotel"
+          />
+          <Field
+            label="Requested pickup"
+            value={requestedAt}
+            onChangeText={setRequestedAt}
+            error={fieldErrors.requestedAt}
+            autoCapitalize="none"
+            placeholder="YYYY-MM-DDTHH:mm"
+          />
+          <Field
+            label="Distance (km)"
+            value={distanceKm}
+            onChangeText={setDistanceKm}
+            keyboardType="decimal-pad"
+            error={fieldErrors.distanceKm}
+          />
+          <Field
+            label="Notes (optional)"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Gate, luggage…"
+          />
+        </View>
 
-        <Text style={styles.fareHint}>Fare = ₹50 base + ₹12 × km</Text>
+        <View style={styles.fareBox}>
+          <Text style={styles.fareLabel}>Estimated fare</Text>
+          <Text style={styles.fareValue}>{estimate == null ? '—' : `₹${estimate}`}</Text>
+          <Text style={styles.fareHint}>₹50 base + ₹12 per km</Text>
+        </View>
 
         <Button
           title="Request ride"
@@ -99,12 +136,38 @@ export default function BookScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: spacing.lg,
-    gap: spacing.md,
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.md,
   },
-  logout: { color: colors.accent, fontWeight: '700', marginTop: 8 },
-  fareHint: { color: colors.muted, marginBottom: spacing.md, fontSize: 13 },
+  fareBox: {
+    backgroundColor: colors.ink,
+    borderRadius: radii.lg,
+    padding: spacing.md + 2,
+    marginBottom: spacing.lg,
+  },
+  fareLabel: {
+    fontFamily: fonts.bodySemi,
+    color: 'rgba(232,242,239,0.75)',
+    fontSize: 13,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  fareValue: {
+    marginTop: 6,
+    fontFamily: fonts.display,
+    fontSize: 34,
+    color: colors.white,
+    letterSpacing: -1,
+  },
+  fareHint: {
+    marginTop: 4,
+    fontFamily: fonts.body,
+    color: 'rgba(232,242,239,0.65)',
+    fontSize: 13,
+  },
 });

@@ -17,6 +17,12 @@ const rideSchema = new mongoose.Schema(
     },
     requestedAt: { type: Date, required: true },
     notes: { type: String, default: '', trim: true },
+    // Optional: mock driver GPS for demo (no real Maps SDK required)
+    driverLocation: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      updatedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

@@ -3,8 +3,11 @@ import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/features/auth/AuthContext.js';
-import { colors } from '../src/theme.js';
+import { AuthEffects } from '../src/features/auth/AuthEffects.js';
+import { FontProvider } from '../src/components/FontProvider.js';
+import { colors, fonts } from '../src/theme.js';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,25 +20,31 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.canvas },
-            headerShadowVisible: false,
-            headerTintColor: colors.ink,
-            contentStyle: { backgroundColor: colors.canvas },
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="(customer)" options={{ headerShown: false }} />
-          <Stack.Screen name="(driver)" options={{ headerShown: false }} />
-          <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-          <Stack.Screen name="ride/[id]" options={{ title: 'Ride details' }} />
-        </Stack>
-      </AuthProvider>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <FontProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AuthEffects />
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.canvas },
+                headerShadowVisible: false,
+                headerTintColor: colors.ink,
+                headerTitleStyle: { fontFamily: fonts.displaySemi, fontSize: 18 },
+                contentStyle: { backgroundColor: colors.canvas },
+              }}
+            >
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="(customer)" options={{ headerShown: false }} />
+              <Stack.Screen name="(driver)" options={{ headerShown: false }} />
+              <Stack.Screen name="(admin)" options={{ headerShown: false }} />
+              <Stack.Screen name="ride/[id]" options={{ title: 'Ride details' }} />
+            </Stack>
+          </AuthProvider>
+        </QueryClientProvider>
+      </FontProvider>
+    </SafeAreaProvider>
   );
 }

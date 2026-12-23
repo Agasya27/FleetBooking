@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
+import { DriverMap } from '../../src/components/DriverMap.js';
 import { StatusStepper } from '../../src/components/StatusStepper.js';
 import {
   Button,
@@ -10,24 +11,21 @@ import {
   Screen,
   Skeleton,
   StatusChip,
-  Subtitle,
-  Title,
 } from '../../src/components/ui.js';
 import { useAuth } from '../../src/features/auth/AuthContext.js';
 import { ridesApi } from '../../src/features/rides/api/ridesApi.js';
-import {
-  ACTIVE_RIDE_STATUSES,
-} from '../../src/api/constants.js';
+import { ACTIVE_RIDE_STATUSES } from '../../src/api/constants.js';
 import {
   canCancelStatus,
   nextDriverStatus,
   statusLabel,
 } from '../../src/features/rides/rideRules.js';
 import { formatApiErrorMessage } from '../../src/shared/ApiError.js';
-import { colors, spacing } from '../../src/theme.js';
+import { colors, fonts, radii, spacing } from '../../src/theme.js';
 
 export default function RideDetailScreen() {
-  const { id } = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
@@ -110,9 +108,12 @@ export default function RideDetailScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <Title>{ride.pickup}</Title>
-        <Subtitle>to {ride.destination}</Subtitle>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: spacing.xxl }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.from}>{ride.pickup}</Text>
+        <Text style={styles.to}>to {ride.destination}</Text>
 
         <View style={{ marginTop: spacing.md }}>
           <StatusChip status={ride.status} />
@@ -122,22 +123,43 @@ export default function RideDetailScreen() {
 
         <ErrorBanner message={error} />
 
-        <View style={styles.block}>
-          <Text style={styles.meta}>Fare · ₹{ride.estimatedFare}</Text>
-          <Text style={styles.meta}>Distance · {ride.estimatedDistanceKm} km</Text>
-          <Text style={styles.meta}>
-            Requested · {new Date(ride.requestedAt).toLocaleString()}
-          </Text>
-          {ride.customer?.name ? (
-            <Text style={styles.meta}>Customer · {ride.customer.name}</Text>
+        <View style={styles.panel}>
+          <MetaRow label="Booking" value={`#${ride.id.slice(-8)}`} />
+          <MetaRow label="Fare" value={`₹${ride.estimatedFare}`} />
+          <MetaRow label="Distance" value={`${ride.estimatedDistanceKm} km`} />
+          <MetaRow label="Requested" value={new Date(ride.requestedAt).toLocaleString()} />
+          <MetaRow label="Customer" value={ride.customer?.name || '—'} />
+          <MetaRow label="Driver" value={ride.driver?.name || 'Unassigned'} />
+          {ride.notes ? <MetaRow label="Notes" value={ride.notes} /> : null}
+          {ride.driverLocation?.lat != null ? (
+            <MetaRow
+              label="Driver GPS (mock)"
+              value={`${ride.driverLocation.lat}, ${ride.driverLocation.lng}`}
+            />
           ) : null}
-          {ride.driver?.name ? (
-            <Text style={styles.meta}>Driver · {ride.driver.name}</Text>
-          ) : (
-            <Text style={styles.meta}>Driver · Unassigned</Text>
-          )}
-          {ride.notes ? <Text style={styles.meta}>Notes · {ride.notes}</Text> : null}
         </View>
+
+        {ride.driverLocation?.lat != null ? (
+          <>
+            <DriverMap
+              lat={ride.driverLocation.lat}
+              lng={ride.driverLocation.lng}
+              label="Driver (mock GPS)"
+            />
+            <View style={{ marginBottom: spacing.md }}>
+              <Button
+                title="Open in OpenStreetMap"
+                variant="secondary"
+                onPress={() => {
+                  const { lat, lng } = ride.driverLocation;
+                  Linking.openURL(
+                    `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`
+                  );
+                }}
+              />
+            </View>
+          </>
+        ) : null}
 
         {user?.role === 'DRIVER' && ride.status === 'REQUESTED' ? (
           <Button
@@ -167,7 +189,11 @@ export default function RideDetailScreen() {
               onPress={() =>
                 Alert.alert('Cancel ride?', 'This cannot be undone.', [
                   { text: 'Keep', style: 'cancel' },
-                  { text: 'Cancel ride', style: 'destructive', onPress: () => cancelMutation.mutate() },
+                  {
+                    text: 'Cancel ride',
+                    style: 'destructive',
+                    onPress: () => cancelMutation.mutate(),
+                  },
                 ])
               }
               loading={cancelMutation.isPending}
@@ -196,24 +222,78 @@ export default function RideDetailScreen() {
   );
 }
 
+function MetaRow({ label, value }) {
+  return (
+    <View style={styles.metaRow}>
+      <Text style={styles.metaLabel}>{label}</Text>
+      <Text style={styles.metaValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  block: {
-    marginBottom: spacing.lg,
-    gap: 4,
-  },
-  meta: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  historyTitle: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-    fontWeight: '700',
-    fontSize: 16,
+  from: {
+    fontFamily: fonts.display,
+    fontSize: 30,
     color: colors.ink,
+    letterSpacing: -0.8,
+    lineHeight: 36,
   },
-  historyRow: {
+  to: {
+    marginTop: 4,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: colors.muted,
+  },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  historyText: { color: colors.ink, fontWeight: '600' },
-  historyTime: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  metaLabel: {
+    fontFamily: fonts.bodyMedium,
+    color: colors.muted,
+    fontSize: 13,
+  },
+  metaValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: fonts.bodySemi,
+    color: colors.ink,
+    fontSize: 14,
+  },
+  meta: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  historyTitle: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    fontFamily: fonts.displaySemi,
+    fontSize: 18,
+    color: colors.ink,
+  },
+  historyRow: {
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  historyText: {
+    color: colors.ink,
+    fontFamily: fonts.bodySemi,
+  },
+  historyTime: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 2,
+    fontFamily: fonts.body,
+  },
 });

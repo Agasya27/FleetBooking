@@ -1,0 +1,25 @@
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - fleetbook_mongo:/data/db
+
+  api:
+    build: ./backend
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/fleetbooking
+      USE_IN_MEMORY_DB: "false"
+      JWT_SECRET: fleetbook-docker-dev-secret
+      JWT_EXPIRES_IN: 7d
+      BASE_FARE: 50
+      PER_KM_RATE: 12
+    depends_on:
+      - mongo
+
+volumes:
+  fleetbook_mongo:

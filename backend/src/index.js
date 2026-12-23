@@ -8,8 +8,10 @@ async function start() {
   await seedUsers();
 
   const app = createApp();
-  app.listen(env.port, () => {
+  // 0.0.0.0 so phones on the same Wi‑Fi can reach the API (not only localhost)
+  app.listen(env.port, '0.0.0.0', () => {
     console.log(`FleetBooking API listening on http://localhost:${env.port}`);
+    console.log(`Phone URL example: http://<your-pc-lan-ip>:${env.port}`);
   });
 }
 

@@ -138,9 +138,9 @@ export const openApi = {
     '/api/rides': {
       get: {
         tags: ['Rides'],
-        summary: 'List rides (role-filtered)',
+        summary: 'List rides (role-filtered, paginated)',
         description:
-          'CUSTOMER: own rides. DRIVER: `scope=available` or assigned. ADMIN: optional filters.',
+          'CUSTOMER: own rides. DRIVER: `scope=available` or assigned. ADMIN: optional filters. Returns `{ items, page, limit, total, totalPages }`.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -156,9 +156,11 @@ export const openApi = {
             in: 'query',
             schema: { type: 'string', example: '2026-12-22' },
           },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
         ],
         responses: {
-          200: { description: 'Ride list' },
+          200: { description: 'Paginated ride list' },
           401: { description: 'Unauthorized' },
         },
       },
